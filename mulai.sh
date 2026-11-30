@@ -70,13 +70,53 @@ if [ -f "$APP_DIR/node_config.json" ] && grep -q "\"role\": $ROLE" "$APP_DIR/nod
   fi
 fi
 
+APT_UPDATED=0
+
+wait_for_apt_lock() {
+  local waited=0
+  while fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1 || pgrep -x apt-get >/dev/null 2>&1 || pgrep -x dpkg >/dev/null 2>&1; do
+    if [ "$waited" -eq 0 ]; then
+      echo "[*] Ubuntu sedang menjalankan update otomatis di background, menunggu sebentar..."
+    fi
+    sleep 3
+    waited=$((waited + 3))
+    if [ "$waited" -ge 90 ]; then
+      echo "[!] Update background memakan waktu lama; tetap mencoba melanjutkan dengan Lock Timeout..."
+      break
+    fi
+  done
+}
+
+install_packages() {
+  local missing=()
+  local pkg
+  for pkg in "$@"; do
+    if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+      missing+=("$pkg")
+    fi
+  done
+
+  if [ "${#missing[@]}" -eq 0 ]; then
+    echo "[+] Paket (${*}) sudah terpasang, lanjut..."
+    return 0
+  fi
+
+  wait_for_apt_lock
+  if [ "$APT_UPDATED" -eq 0 ]; then
+    echo "[*] Memperbarui daftar paket apt..."
+    apt-get -o DPkg::Lock::Timeout=120 update -y -qq
+    APT_UPDATED=1
+  fi
+  echo "[*] Menginstal paket: ${missing[*]}..."
+  apt-get -o DPkg::Lock::Timeout=120 install -y -qq "${missing[@]}"
+}
+
 if [ "$SKIP_SETUP" = false ]; then
 echo ""
 echo "=============================================================="
-echo " [1/4] Memperbarui daftar paket & menginstal komponen dasar..."
+echo " [1/4] Memeriksa & menginstal komponen dasar..."
 echo "=============================================================="
-apt-get update -y -qq
-apt-get install -y -qq python3 python3-flask python3-psutil iputils-ping curl net-tools
+install_packages python3 python3-flask python3-psutil iputils-ping curl net-tools
 
 setup_test_user() {
   local USER_TEST="korban"
@@ -96,7 +136,7 @@ case "$ROLE" in
     echo "=============================================================="
     echo " [2/4] Menyiapkan Laptop 1: PENYERANG (Nmap & Hydra)..."
     echo "=============================================================="
-    apt-get install -y -qq nmap hydra openssh-client
+    install_packages nmap hydra openssh-client
     if command -v ufw &>/dev/null && ufw status | grep -q "Status: active"; then
       ufw allow 5000/tcp comment 'CyberShield Lab Web UI' >/dev/null 2>&1 || true
     fi
@@ -110,7 +150,7 @@ case "$ROLE" in
     echo "=============================================================="
     echo " [2/4] Memasang paket keamanan (UFW, Fail2ban, Auditd, Lynis)..."
     echo "=============================================================="
-    apt-get install -y -qq openssh-server ufw fail2ban python3-systemd auditd audispd-plugins lynis nginx rsyslog
+    install_packages openssh-server ufw fail2ban python3-systemd auditd audispd-plugins lynis nginx rsyslog
     systemctl enable --now rsyslog >/dev/null 2>&1 || true
     systemctl enable --now nginx >/dev/null 2>&1 || true
     setup_test_user
@@ -195,7 +235,7 @@ EOF
     echo "=============================================================="
     echo " [2/4] Menyiapkan Laptop 3: TARGET RENTAN (Baseline)..."
     echo "=============================================================="
-    apt-get install -y -qq openssh-server lynis ufw rsyslog
+    install_packages openssh-server lynis ufw rsyslog
     systemctl enable --now rsyslog >/dev/null 2>&1 || true
     systemctl stop fail2ban 2>/dev/null || true
     systemctl disable fail2ban 2>/dev/null || true
