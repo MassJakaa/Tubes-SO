@@ -1,0 +1,281 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- SIEM HEADER & AUTO-DISCOVERY -->
+<section class="bg-blue-950/40 border border-blue-500/40 rounded-2xl p-5 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Centralized SIEM &bull; Monitoring 4 Laptop</span>
+      <h2 class="text-lg font-extrabold text-white mt-0.5">Radar Keamanan & Pengumpul Log Terpusat</h2>
+      <p class="text-xs text-blue-200/80 mt-1">
+        Memantau kesehatan koneksi 4 laptop, membandingkan skor audit Lynis asli, dan menggabungkan semua log serangan dalam satu layar.
+      </p>
+    </div>
+    <button onclick="discoverAll()" id="btn-discover" class="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl transition shadow-lg shadow-cyan-900/30 flex items-center gap-2">
+      <span>&#128269;</span> Cari Semua Laptop di Wi-Fi
+    </button>
+  </div>
+
+  <!-- 4 NODE CARDS -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    {% for r in ["1", "2", "3", "4"] %}
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold
+          {% if r == '1' %}text-red-400{% elif r == '2' %}text-emerald-400{% elif r == '3' %}text-amber-400{% else %}text-blue-400{% endif %}">
+          LAPTOP {{ r }}
+        </span>
+        <span id="badge-{{ r }}" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400">OFFLINE</span>
+      </div>
+      <div id="meta-{{ r }}" class="text-[11px] text-slate-400">
+        {% if r == '1' %}Penyerang (Attacker){% elif r == '2' %}Target Aman (Hardened){% elif r == '3' %}Target Rentan (Unhardened){% else %}Monitor SIEM{% endif %}
+      </div>
+      {% if r != '4' %}
+      <div class="flex gap-1.5">
+        <input id="peer-{{ r }}" type="text" value="{{ peers[r] }}" placeholder="IP Laptop {{ r }}"
+          class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:border-cyan-500 focus:outline-none">
+        <button onclick="savePeer('{{ r }}')" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[11px] font-bold rounded-lg">OK</button>
+      </div>
+      {% else %}
+      <div class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs font-mono text-cyan-300 font-bold">
+        {{ local_ip }} (Laptop Ini)
+      </div>
+      {% endif %}
+      <div id="latency-{{ r }}" class="text-[11px] font-mono text-slate-500">Latensi: -</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- LIVE ALERT BANNER -->
+<section id="siem-alert" class="hidden bg-red-950/60 border border-red-500/60 rounded-2xl p-4 pulse-soft">
+  <h3 class="text-sm font-extrabold text-red-200 uppercase">Peringatan Insiden Keamanan Terdeteksi!</h3>
+  <p id="siem-alert-text" class="text-xs text-red-200/90 mt-1"></p>
+</section>
+
+<!-- CHECKLIST + CHART -->
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Checklist 4 Pengujian -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <h3 class="text-sm font-bold text-white">Checklist 4 Pengujian Tugas Besar</h3>
+    <p class="text-xs text-slate-400">Otomatis tercentang saat bukti nyata terdeteksi di jaringan</p>
+    <div id="checklist-box" class="space-y-2.5 text-xs">
+      <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-400">Memuat status pengujian...</div>
+    </div>
+  </div>
+
+  <!-- Chart Perbandingan Lynis -->
+  <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-sm font-bold text-white">Perbandingan Skor Audit Lynis Asli (Laptop 3 vs Laptop 2)</h3>
+        <p id="lynis-subtitle" class="text-xs text-slate-400">Menunggu data audit dari Laptop 2 dan Laptop 3...</p>
+      </div>
+      <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">DATA ASLI</span>
+    </div>
+    <div class="h-64">
+      <canvas id="siemChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- TABEL GABUNGAN LOG INSIDEN -->
+<section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+  <div class="flex items-center justify-between">
+    <div>
+      <h3 class="text-sm font-bold text-white">Log Gabungan Seluruh Target (Real-Time SIEM Feed)</h3>
+      <p class="text-xs text-slate-400">Mengumpulkan log autentikasi & blokir Fail2ban dari Laptop 2 dan Laptop 3 secara terpusat</p>
+    </div>
+    <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">AUTO-SYNC 3s</span>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs">
+      <thead class="text-slate-400 border-b border-slate-800 bg-slate-950/60">
+        <tr>
+          <th class="py-2 px-3">Timestamp</th>
+          <th class="py-2 px-3">Target</th>
+          <th class="py-2 px-3">IP Penyerang</th>
+          <th class="py-2 px-3">User</th>
+          <th class="py-2 px-3">Aktivitas</th>
+          <th class="py-2 px-3">Status</th>
+        </tr>
+      </thead>
+      <tbody id="siem-events" class="divide-y divide-slate-800/60 font-mono">
+        <tr><td colspan="6" class="py-4 px-3 text-slate-500">Menunggu aktivitas log dari Laptop 2 & 3...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let chart = null;
+
+function updateChart(n3, n2) {
+  const s3 = n3.has_data ? n3.score : 0;
+  const w3 = n3.has_data ? n3.warnings : 0;
+  const g3 = n3.has_data ? n3.suggestions : 0;
+
+  const s2 = n2.has_data ? n2.score : 0;
+  const w2 = n2.has_data ? n2.warnings : 0;
+  const g2 = n2.has_data ? n2.suggestions : 0;
+
+  document.getElementById('lynis-subtitle').innerText =
+    `Unhardened (Laptop 3): ${n3.has_data ? s3 + '/100' : 'Belum terhubung'} | Hardened (Laptop 2): ${n2.has_data ? s2 + '/100' : 'Belum terhubung'}`;
+
+  if (!chart) {
+    const ctx = document.getElementById('siemChart').getContext('2d');
+    chart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Hardening Index (Makin Tinggi Makin Aman)', 'Warnings (Celah Kritis)', 'Suggestions (Saran)'],
+        datasets: [
+          {
+            label: 'Laptop 3 (Unhardened)',
+            data: [s3, w3, g3],
+            backgroundColor: 'rgba(245, 158, 11, 0.78)',
+            borderColor: 'rgba(245, 158, 11, 1)',
+            borderWidth: 1.5,
+            borderRadius: 6
+          },
+          {
+            label: 'Laptop 2 (Hardened)',
+            data: [s2, w2, g2],
+            backgroundColor: 'rgba(16, 185, 129, 0.78)',
+            borderColor: 'rgba(16, 185, 129, 1)',
+            borderWidth: 1.5,
+            borderRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' }, beginAtZero: true }
+        }
+      }
+    });
+  } else {
+    chart.data.datasets[0].data = [s3, w3, g3];
+    chart.data.datasets[1].data = [s2, w2, g2];
+    chart.update();
+  }
+}
+
+async function discoverAll() {
+  const btn = document.getElementById('btn-discover');
+  btn.disabled = true;
+  btn.innerText = 'Memindai Wi-Fi (~1 detik)...';
+  try {
+    const res = await fetch('/api/discover', { method: 'POST' });
+    const data = await res.json();
+    for (const r of ['1', '2', '3']) {
+      if (data.peers[r] && document.getElementById(`peer-${r}`)) {
+        document.getElementById(`peer-${r}`).value = data.peers[r];
+      }
+    }
+    await refreshSIEM();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>&#128269;</span> Cari Semua Laptop di Wi-Fi';
+  }
+}
+
+async function savePeer(roleKey) {
+  const input = document.getElementById(`peer-${roleKey}`);
+  await fetch('/api/peers', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: roleKey, ip: input.value.trim() })
+  });
+  refreshSIEM();
+}
+
+async function refreshSIEM() {
+  try {
+    const res = await fetch('/api/siem_overview');
+    const data = await res.json();
+
+    // Update 4 node cards
+    for (const r of ['1', '2', '3', '4']) {
+      const node = data.nodes[r];
+      const badge = document.getElementById(`badge-${r}`);
+      const lat = document.getElementById(`latency-${r}`);
+      const input = document.getElementById(`peer-${r}`);
+      if (input && !input.matches(':focus') && node.ip && !input.value) {
+        input.value = node.ip;
+      }
+      if (node.online) {
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        badge.innerText = 'ONLINE';
+        const msTxt = node.latency_ms !== null ? `${node.latency_ms} ms` : 'Terhubung';
+        lat.innerHTML = `<span class="text-emerald-400">Latensi: ${msTxt} (${node.data?.hostname || ''})</span>`;
+      } else {
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400';
+        badge.innerText = node.ip ? 'TIDAK TERJANGKAU' : 'BELUM DIISI';
+        lat.innerText = node.ip ? 'Cek hotspot / jalankan mulai.sh di laptop ini' : 'Isi IP atau klik Cari Otomatis';
+      }
+    }
+
+    // Update Alert banner
+    const alertBox = document.getElementById('siem-alert');
+    const alertText = document.getElementById('siem-alert-text');
+    const msgs = [];
+    if (data.banned_ips && data.banned_ips.length > 0) {
+      msgs.push(`Fail2ban di Laptop 2 memblokir IP penyerang: ${data.banned_ips.join(', ')}`);
+    }
+    if (data.has_compromise) {
+      msgs.push('Laptop 3 (Unhardened) berhasil dibobol lewat SSH password guessing!');
+    }
+    if (msgs.length > 0) {
+      alertBox.classList.remove('hidden');
+      alertText.innerText = msgs.join(' | ');
+    } else {
+      alertBox.classList.add('hidden');
+    }
+
+    // Checklist
+    document.getElementById('checklist-box').innerHTML = (data.checklist || []).map(item => `
+      <div class="p-3 rounded-xl border ${item.ok ? 'bg-emerald-950/30 border-emerald-500/40' : 'bg-slate-950 border-slate-800'}">
+        <div class="font-bold ${item.ok ? 'text-emerald-300' : 'text-slate-200'}">
+          ${item.ok ? '&#9989;' : '&#9203;'} ${item.name}
+        </div>
+        <div class="text-[11px] text-slate-400 mt-0.5">${item.detail}</div>
+      </div>
+    `).join('');
+
+    // Chart
+    updateChart(data.lynis_comparison.node3 || {}, data.lynis_comparison.node2 || {});
+
+    // Events table
+    const evs = data.events || [];
+    if (evs.length > 0) {
+      document.getElementById('siem-events').innerHTML = evs.map(ev => {
+        const cls = ev.severity === 'blocked'
+          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+          : (ev.severity === 'critical' ? 'bg-red-600 text-white' : 'bg-amber-500/20 text-amber-300');
+        return `
+          <tr>
+            <td class="py-2 px-3 text-slate-400">${ev.timestamp}</td>
+            <td class="py-2 px-3 font-sans font-bold text-white">${ev.node}</td>
+            <td class="py-2 px-3 font-bold text-red-400">${ev.ip}</td>
+            <td class="py-2 px-3 text-cyan-300">${ev.user}</td>
+            <td class="py-2 px-3 font-sans text-slate-200">${ev.event}</td>
+            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cls}">${ev.severity.toUpperCase()}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+  } catch (e) {}
+}
+
+refreshSIEM();
+setInterval(refreshSIEM, 3000);
+</script>
+{% endblock %}

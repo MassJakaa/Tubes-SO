@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ meta.name }} &bull; CyberShield Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    @keyframes pulse-border {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    .pulse-soft { animation: pulse-border 1.8s infinite ease-in-out; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-white text-lg shadow-lg
+          {% if meta.role == 1 %}bg-red-600{% elif meta.role == 2 %}bg-emerald-600{% elif meta.role == 3 %}bg-amber-600{% else %}bg-blue-600{% endif %}">
+          L{{ meta.role }}
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold text-white tracking-tight">{{ meta.name }}</h1>
+          <p class="text-xs text-slate-400">{{ meta.description }}</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <div class="bg-slate-950 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          <span class="text-slate-400">IP Laptop Ini:</span>
+          <span class="text-cyan-300 font-bold">{{ local_ip }}</span>
+        </div>
+        <div class="hidden sm:block bg-slate-950 border border-slate-700 px-3 py-1.5 rounded-lg text-slate-300">
+          Host: <span class="font-bold text-white">{{ hostname }}</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-900 text-center text-xs text-slate-500">
+    CyberShield Lab &bull; Tugas Besar Sistem Operasi (Tema D: Keamanan Sistem Operasi)
+  </footer>
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

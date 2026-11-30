@@ -2,11 +2,18 @@
 *.exe
 VirtualBox-Installer.exe
 
-# Python cache
+# Runtime node config & local state
+app/node_config.json
+app/peers.json
+app/lynis_cache.json
+app/attack_history.json
+
+# Python cache & virtualenvs
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
+venv/
 env/
 
 # System and logs

@@ -1,0 +1,282 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- STEP 1: PAIRING TARGET LAPTOP -->
+<section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <span class="text-xs font-bold uppercase tracking-wider text-red-400">Langkah 1 &bull; Hubungkan ke Target</span>
+      <h2 class="text-base font-bold text-white mt-0.5">Tentukan IP Laptop 2 (Aman) dan Laptop 3 (Rentan)</h2>
+      <p class="text-xs text-slate-400">Klik tombol Cari Otomatis di Wi-Fi, atau ketik manual IP teman Anda jika sudah tahu.</p>
+    </div>
+    <button onclick="discoverNodes()" id="btn-discover" class="px-4 py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-xl transition shadow-lg shadow-cyan-900/30 flex items-center gap-2">
+      <span>&#128269;</span> Cari Laptop Teman Otomatis di Wi-Fi
+    </button>
+  </div>
+
+  <div id="discover-msg" class="hidden text-xs px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-cyan-300"></div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <!-- Target Unhardened (Laptop 3) -->
+    <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-amber-400">LAPTOP 3 &bull; TARGET RENTAN (Unhardened)</span>
+        <span id="status-3" class="text-[11px] font-mono text-slate-400">Belum dicek</span>
+      </div>
+      <div class="flex gap-2">
+        <input id="ip-3" type="text" value="{{ peers['3'] }}" placeholder="Contoh: 192.168.43.30"
+          class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white focus:border-amber-500 focus:outline-none">
+        <button onclick="savePeer('3')" class="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition">
+          Cek & Simpan
+        </button>
+      </div>
+    </div>
+
+    <!-- Target Hardened (Laptop 2) -->
+    <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-4 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-400">LAPTOP 2 &bull; TARGET AMAN (Hardened)</span>
+        <span id="status-2" class="text-[11px] font-mono text-slate-400">Belum dicek</span>
+      </div>
+      <div class="flex gap-2">
+        <input id="ip-2" type="text" value="{{ peers['2'] }}" placeholder="Contoh: 192.168.43.20"
+          class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white focus:border-emerald-500 focus:outline-none">
+        <button onclick="savePeer('2')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition">
+          Cek & Simpan
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STEP 2: 4 TOMBOL UJI SERANGAN NYATA -->
+<section class="space-y-3">
+  <div>
+    <span class="text-xs font-bold uppercase tracking-wider text-red-400">Langkah 2 &bull; Eksekusi Pengujian Nyata</span>
+    <h2 class="text-base font-bold text-white">Jalankan 4 Skenario Pengujian (Paket Asli via Wi-Fi)</h2>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- Uji 1: Ping -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+      <div>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">UJI 1 &bull; KONEKTIVITAS</span>
+        <h3 class="text-sm font-bold text-white mt-2">Ping & Cek Latensi (&lt; 5 ms)</h3>
+        <p class="text-xs text-slate-400 mt-1">Mengukur kecepatan respons jaringan antar laptop melalui Wi-Fi lokal.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="runAttack('ping', '3')" class="py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold rounded-lg transition">Ping Laptop 3</button>
+        <button onclick="runAttack('ping', '2')" class="py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-blue-300 text-xs font-bold rounded-lg transition">Ping Laptop 2</button>
+      </div>
+    </div>
+
+    <!-- Uji 2: Nmap -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+      <div>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">UJI 2 &bull; FIREWALL</span>
+        <h3 class="text-sm font-bold text-white mt-2">Scan Port dengan Nmap</h3>
+        <p class="text-xs text-slate-400 mt-1">Memeriksa port mana yang terbuka bebas dan mana yang disaring UFW.</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="runAttack('nmap', '3')" class="py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition">Scan Laptop 3</button>
+        <button onclick="runAttack('nmap', '2')" class="py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition">Scan Laptop 2</button>
+      </div>
+    </div>
+
+    <!-- Uji 3: Hydra Unhardened -->
+    <div class="bg-slate-900 border border-amber-500/30 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+      <div>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">UJI 3 &bull; PEMBOBOLAN</span>
+        <h3 class="text-sm font-bold text-white mt-2">Serang SSH Laptop 3 (Rentan)</h3>
+        <p class="text-xs text-slate-400 mt-1">Hydra menebak password user <code class="text-amber-300">korban</code>. Diprediksi <strong>berhasil tembus</strong>.</p>
+      </div>
+      <button onclick="runAttack('hydra_unhardened', '3')" class="w-full py-2.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-lg transition">
+        &#9889; Serang Laptop 3 (Hydra)
+      </button>
+    </div>
+
+    <!-- Uji 4: Hydra Hardened -->
+    <div class="bg-slate-900 border border-red-500/30 rounded-2xl p-4 flex flex-col justify-between space-y-4">
+      <div>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-red-500/20 text-red-300">UJI 4 &bull; AUTO-BAN</span>
+        <h3 class="text-sm font-bold text-white mt-2">Serang SSH Laptop 2 (Aman)</h3>
+        <p class="text-xs text-slate-400 mt-1">Hydra menebak password ke target aman. Setelah 3x gagal, IP kita <strong>diblokir Fail2ban</strong>.</p>
+      </div>
+      <button onclick="runAttack('hydra_hardened', '2')" class="w-full py-2.5 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg transition">
+        &#128737;&#65039; Serang Laptop 2 (Hydra)
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- STEP 3: HASIL & BUKTI TERMINAL ASLI -->
+<section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="text-sm font-bold text-white">Hasil Pengujian & Output Terminal Asli (Siap Screenshot)</h2>
+    <span id="running-badge" class="hidden text-xs px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 animate-pulse font-mono">
+      Sedang menjalankan perintah asli...
+    </span>
+  </div>
+
+  <!-- Summary Banner -->
+  <div id="result-banner" class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-300">
+    Klik salah satu tombol uji di atas untuk melihat hasil nyatanya di sini.
+  </div>
+
+  <!-- Raw Terminal Output -->
+  <div>
+    <div class="text-[11px] font-mono text-slate-400 mb-1.5 flex justify-between">
+      <span>OUTPUT TERMINAL ASLI (KALI / UBUNTU ATTACKER):</span>
+      <span id="output-target-label"></span>
+    </div>
+    <pre id="raw-output" class="bg-black border border-slate-800 rounded-xl p-4 font-mono text-xs text-emerald-300 overflow-x-auto min-h-[180px] leading-relaxed whitespace-pre-wrap">Menunggu eksekusi pengujian...</pre>
+  </div>
+</section>
+
+<!-- RIWAYAT -->
+<section class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+  <h3 class="text-sm font-bold text-white mb-3">Riwayat Uji Coba Sesi Ini</h3>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs">
+      <thead class="text-slate-400 border-b border-slate-800">
+        <tr>
+          <th class="py-2 px-3">Waktu</th>
+          <th class="py-2 px-3">Jenis Uji</th>
+          <th class="py-2 px-3">IP Target</th>
+          <th class="py-2 px-3">Hasil Ringkas</th>
+        </tr>
+      </thead>
+      <tbody id="history-body" class="divide-y divide-slate-800/60 text-slate-300">
+        <tr><td colspan="4" class="py-3 px-3 text-slate-500">Belum ada pengujian dijalankan.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function discoverNodes() {
+  const btn = document.getElementById('btn-discover');
+  const msg = document.getElementById('discover-msg');
+  btn.disabled = true;
+  btn.innerText = 'Memindai jaringan Wi-Fi (~1 detik)...';
+  msg.classList.remove('hidden');
+  msg.innerText = 'Sedang mencari laptop lain di subnet Wi-Fi yang menjalankan CyberShield...';
+
+  try {
+    const res = await fetch('/api/discover', { method: 'POST' });
+    const data = await res.json();
+    if (data.peers['3']) {
+      document.getElementById('ip-3').value = data.peers['3'];
+      document.getElementById('status-3').innerHTML = '<span class="text-emerald-400 font-bold">&#9989; Ditemukan otomatis</span>';
+    }
+    if (data.peers['2']) {
+      document.getElementById('ip-2').value = data.peers['2'];
+      document.getElementById('status-2').innerHTML = '<span class="text-emerald-400 font-bold">&#9989; Ditemukan otomatis</span>';
+    }
+    if (data.found && data.found.length > 0) {
+      const list = data.found.map(n => `Laptop ${n.role} (${n.ip})`).join(', ');
+      msg.innerText = `Berhasil menemukan ${data.found.length} laptop di Wi-Fi: ${list}`;
+    } else {
+      msg.innerText = 'Tidak menemukan laptop lain otomatis. Pastikan laptop teman sudah menjalankan "sudo bash mulai.sh", atau ketik IP mereka secara manual di bawah.';
+    }
+  } catch (e) {
+    msg.innerText = 'Gagal memindai otomatis: ' + e;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>&#128269;</span> Cari Laptop Teman Otomatis di Wi-Fi';
+  }
+}
+
+async function savePeer(roleKey) {
+  const input = document.getElementById(`ip-${roleKey}`);
+  const statusEl = document.getElementById(`status-${roleKey}`);
+  statusEl.innerText = 'Mengecek...';
+  try {
+    const res = await fetch('/api/peers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: roleKey, ip: input.value.trim() })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      statusEl.innerHTML = `<span class="text-red-400">${data.message}</span>`;
+      return;
+    }
+    if (data.ping_ok) {
+      const ms = data.avg_ms !== null ? ` (${data.avg_ms} ms)` : '';
+      statusEl.innerHTML = `<span class="text-emerald-400 font-bold">&#9989; Terhubung${ms}</span>`;
+    } else {
+      statusEl.innerHTML = '<span class="text-amber-400">IP disimpan, tapi belum merespons ping</span>';
+    }
+  } catch (e) {
+    statusEl.innerHTML = `<span class="text-red-400">Error: ${e}</span>`;
+  }
+}
+
+async function runAttack(kind, targetRole) {
+  const targetIP = document.getElementById(`ip-${targetRole}`).value.trim();
+  const banner = document.getElementById('result-banner');
+  const rawEl = document.getElementById('raw-output');
+  const badge = document.getElementById('running-badge');
+  const label = document.getElementById('output-target-label');
+
+  if (!targetIP) {
+    banner.className = 'p-4 rounded-xl bg-red-950/60 border border-red-500/40 text-sm text-red-200 font-bold';
+    banner.innerText = `IP Laptop ${targetRole} masih kosong! Klik "Cari Laptop Teman Otomatis" atau ketik IP Laptop ${targetRole} terlebih dahulu.`;
+    return;
+  }
+
+  badge.classList.remove('hidden');
+  label.innerText = `Target: Laptop ${targetRole} (${targetIP})`;
+  rawEl.innerText = `[*] Menjalankan perintah ${kind} ke ${targetIP}...\n[*] Mohon tunggu hingga selesai (jangan tutup halaman)...`;
+
+  try {
+    const res = await fetch(`/api/attack/${kind}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ target: targetIP })
+    });
+    const data = await res.json();
+    rawEl.innerText = data.output || '(Tidak ada output)';
+
+    if (data.status === 'cracked') {
+      banner.className = 'p-4 rounded-xl bg-amber-950/70 border border-amber-500/50 text-sm text-amber-100 font-bold';
+    } else if (data.status === 'blocked') {
+      banner.className = 'p-4 rounded-xl bg-emerald-950/70 border border-emerald-500/50 text-sm text-emerald-100 font-bold';
+    } else if (data.status === 'success') {
+      banner.className = 'p-4 rounded-xl bg-cyan-950/60 border border-cyan-500/40 text-sm text-cyan-100 font-bold';
+    } else {
+      banner.className = 'p-4 rounded-xl bg-red-950/60 border border-red-500/40 text-sm text-red-200 font-bold';
+    }
+    banner.innerText = data.summary;
+    refreshHistory();
+  } catch (e) {
+    rawEl.innerText = 'Error koneksi ke backend: ' + e;
+  } finally {
+    badge.classList.add('hidden');
+  }
+}
+
+async function refreshHistory() {
+  try {
+    const res = await fetch('/api/info');
+    const info = await res.json();
+    const list = info.attack_history || [];
+    if (list.length === 0) return;
+    document.getElementById('history-body').innerHTML = list.map(item => `
+      <tr>
+        <td class="py-2 px-3 font-mono text-slate-400">${item.time}</td>
+        <td class="py-2 px-3 font-bold text-white">${item.kind}</td>
+        <td class="py-2 px-3 font-mono text-cyan-300">${item.target}</td>
+        <td class="py-2 px-3 text-slate-200">${item.summary}</td>
+      </tr>
+    `).join('');
+  } catch (e) {}
+}
+
+refreshHistory();
+</script>
+{% endblock %}

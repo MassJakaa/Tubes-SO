@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- STATUS BANNER -->
+<section id="defense-banner" class="bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+  <div>
+    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Blue Team &bull; Sistem Terproteksi</span>
+    <h2 id="banner-title" class="text-lg font-extrabold text-white mt-0.5">Laptop 2 Siap Menahan Serangan</h2>
+    <p id="banner-desc" class="text-xs text-emerald-200/80 mt-1">
+      UFW Firewall, Fail2ban Auto-Ban, Auditd, dan Kernel Sysctl sedang aktif memantau lalu lintas masuk secara real-time.
+    </p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <button onclick="unbanAll()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold rounded-xl transition">
+      &#128275; Buka Blokir IP (Reset Demo)
+    </button>
+    <button onclick="rerunLynis()" id="btn-lynis" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition">
+      &#128269; Audit Ulang Lynis
+    </button>
+  </div>
+</section>
+
+<!-- 4 METRIC CARDS -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+  <!-- Card 1: Lynis -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+    <span class="text-xs font-bold uppercase text-slate-400">Skor Audit Lynis (Asli)</span>
+    <div class="flex items-baseline gap-2">
+      <span id="lynis-score" class="text-3xl font-extrabold text-emerald-400">-</span>
+      <span class="text-xs text-slate-400">/ 100</span>
+    </div>
+    <p id="lynis-meta" class="text-xs text-slate-400">Memuat hasil /var/log/lynis-report.dat...</p>
+  </div>
+
+  <!-- Card 2: UFW -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+    <span class="text-xs font-bold uppercase text-slate-400">Status Firewall UFW</span>
+    <div>
+      <span id="ufw-badge" class="text-xl font-extrabold text-cyan-400">-</span>
+    </div>
+    <p id="ufw-rules" class="text-[11px] font-mono text-slate-400 leading-snug">Memeriksa aturan port...</p>
+  </div>
+
+  <!-- Card 3: Fail2ban -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+    <span class="text-xs font-bold uppercase text-slate-400">Fail2ban Auto-Ban</span>
+    <div class="flex items-baseline gap-2">
+      <span id="f2b-count" class="text-3xl font-extrabold text-red-400">0</span>
+      <span class="text-xs text-slate-400">IP Diblokir</span>
+    </div>
+    <div id="f2b-ips" class="text-xs font-mono text-slate-300">Belum ada IP yang di-ban.</div>
+  </div>
+
+  <!-- Card 4: SSH & Sysctl -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+    <span class="text-xs font-bold uppercase text-slate-400">Konfigurasi SSH</span>
+    <div id="ssh-status" class="text-sm font-bold text-white">Memeriksa sshd...</div>
+    <p id="ssh-detail" class="text-xs font-mono text-slate-400">PermitRootLogin &bull; MaxAuthTries</p>
+  </div>
+</section>
+
+<!-- KERNEL HARDENING + LIVE LOGS -->
+<section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Kernel Checks -->
+  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <h3 class="text-sm font-bold text-white">Pemeriksaan Parameter Kernel (/proc/sys)</h3>
+    <div id="sysctl-list" class="space-y-2 text-xs">
+      <p class="text-slate-500">Memuat parameter kernel...</p>
+    </div>
+  </div>
+
+  <!-- Live Attack & Defense Log -->
+  <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="text-sm font-bold text-white">Log Serangan & Blokir Secara Langsung (/var/log/auth.log)</h3>
+        <p class="text-xs text-slate-400">Otomatis diperbarui setiap 2.5 detik tanpa refresh browser</p>
+      </div>
+      <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">LIVE 2.5s</span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="text-slate-400 border-b border-slate-800 bg-slate-950/60">
+          <tr>
+            <th class="py-2 px-3">Waktu</th>
+            <th class="py-2 px-3">IP Penyerang</th>
+            <th class="py-2 px-3">User</th>
+            <th class="py-2 px-3">Kejadian</th>
+            <th class="py-2 px-3">Status</th>
+          </tr>
+        </thead>
+        <tbody id="events-body" class="divide-y divide-slate-800/60 font-mono">
+          <tr><td colspan="5" class="py-4 px-3 text-slate-500">Belum ada percobaan serangan masuk.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function refreshInfo() {
+  try {
+    const res = await fetch('/api/info');
+    const data = await res.json();
+
+    // Lynis
+    if (data.lynis && data.lynis.has_data) {
+      document.getElementById('lynis-score').innerText = data.lynis.score;
+      document.getElementById('lynis-meta').innerText = `Warnings: ${data.lynis.warnings} | Suggestions: ${data.lynis.suggestions}`;
+    } else {
+      document.getElementById('lynis-score').innerText = '-';
+      document.getElementById('lynis-meta').innerText = 'Klik "Audit Ulang Lynis" untuk mengukur skor.';
+    }
+
+    // UFW
+    const ufw = data.ufw || {};
+    document.getElementById('ufw-badge').innerText = ufw.active ? 'AKTIF (AMAN)' : 'NONAKTIF';
+    document.getElementById('ufw-badge').className = ufw.active ? 'text-xl font-extrabold text-emerald-400' : 'text-xl font-extrabold text-red-400';
+    document.getElementById('ufw-rules').innerText = (ufw.rules && ufw.rules.length) ? ufw.rules.slice(0, 4).join(' | ') : (ufw.raw || '-');
+
+    // Fail2ban
+    const f2b = data.fail2ban || {};
+    const banned = f2b.banned_ips || [];
+    document.getElementById('f2b-count').innerText = banned.length;
+    document.getElementById('f2b-ips').innerHTML = banned.length
+      ? banned.map(ip => `<span class="inline-block bg-red-600 text-white font-bold px-2 py-0.5 rounded mr-1">BANNED: ${ip}</span>`).join('')
+      : `<span class="text-slate-400">Total gagal: ${f2b.total_failed || 0} (Belum ada yang diblokir)</span>`;
+
+    // Banner highlight if IP is banned
+    const banner = document.getElementById('defense-banner');
+    if (banned.length > 0) {
+      banner.className = 'pulse-soft bg-red-950/60 border border-red-500/60 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4';
+      document.getElementById('banner-title').innerText = `SERANGAN DITANGKAL! IP ${banned.join(', ')} DIBLOKIR FAIL2BAN`;
+      document.getElementById('banner-desc').innerText = 'Sistem operasi mendeteksi 3x percobaan login SSH gagal berturut-turut dan otomatis memblokir IP penyerang.';
+    } else {
+      banner.className = 'bg-emerald-950/50 border border-emerald-500/40 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4';
+      document.getElementById('banner-title').innerText = 'Laptop 2 Siap Menahan Serangan';
+      document.getElementById('banner-desc').innerText = 'UFW Firewall, Fail2ban Auto-Ban, Auditd, dan Kernel Sysctl sedang aktif memantau lalu lintas masuk secara real-time.';
+    }
+
+    // SSH
+    const ssh = data.ssh || {};
+    document.getElementById('ssh-status').innerText = ssh.running ? 'SSH Aktif (Terkonfigurasi Ketat)' : 'SSH Mati';
+    document.getElementById('ssh-detail').innerText = `PermitRootLogin: ${ssh.permit_root} | MaxAuthTries: ${ssh.max_auth_tries}`;
+
+    // Sysctl
+    const sysctlList = data.sysctl || [];
+    document.getElementById('sysctl-list').innerHTML = sysctlList.map(item => `
+      <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-3 py-2">
+        <span class="text-slate-300">${item.label}</span>
+        <span class="font-mono font-bold ${item.ok ? 'text-emerald-400' : 'text-amber-400'}">
+          ${item.ok ? 'AMAN' : 'PERLU CEK'} (${item.value})
+        </span>
+      </div>
+    `).join('');
+
+    // Events
+    const evs = data.events || [];
+    if (evs.length > 0) {
+      document.getElementById('events-body').innerHTML = evs.map(ev => {
+        const cls = ev.severity === 'blocked'
+          ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+          : (ev.severity === 'critical' ? 'bg-red-600 text-white' : 'bg-amber-500/20 text-amber-300');
+        return `
+          <tr>
+            <td class="py-2 px-3 text-slate-400">${ev.timestamp}</td>
+            <td class="py-2 px-3 font-bold text-red-400">${ev.ip}</td>
+            <td class="py-2 px-3 text-cyan-300">${ev.user}</td>
+            <td class="py-2 px-3 font-sans text-slate-200">${ev.event}</td>
+            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${cls}">${ev.severity.toUpperCase()}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+  } catch (e) {}
+}
+
+async function unbanAll() {
+  const res = await fetch('/api/unban', { method: 'POST' });
+  const data = await res.json();
+  alert(data.message);
+  refreshInfo();
+}
+
+async function rerunLynis() {
+  const btn = document.getElementById('btn-lynis');
+  btn.disabled = true;
+  btn.innerText = 'Sedang audit Lynis (~25 detik)...';
+  try {
+    await fetch('/api/lynis_run', { method: 'POST' });
+    await refreshInfo();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '&#128269; Audit Ulang Lynis';
+  }
+}
+
+refreshInfo();
+setInterval(refreshInfo, 2500);
+</script>
+{% endblock %}
