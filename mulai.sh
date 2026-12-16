@@ -150,7 +150,7 @@ case "$ROLE" in
     echo "=============================================================="
     echo " [2/4] Memasang paket keamanan (UFW, Fail2ban, Auditd, Lynis)..."
     echo "=============================================================="
-    install_packages openssh-server ufw fail2ban python3-systemd auditd audispd-plugins lynis nginx rsyslog
+    install_packages openssh-server ufw fail2ban python3-systemd auditd audispd-plugins lynis nginx rsyslog libpam-tmpdir libpam-pwquality debsums apt-show-versions
     systemctl enable --now rsyslog >/dev/null 2>&1 || true
     systemctl enable --now nginx >/dev/null 2>&1 || true
     setup_test_user
@@ -160,9 +160,16 @@ case "$ROLE" in
     cat << 'EOF' > /etc/ssh/sshd_config.d/00-cybershield.conf
 PermitRootLogin no
 MaxAuthTries 3
+MaxSessions 2
 LoginGraceTime 30
 PermitEmptyPasswords no
 X11Forwarding no
+AllowTcpForwarding no
+AllowAgentForwarding no
+TCPKeepAlive no
+ClientAliveInterval 300
+ClientAliveCountMax 2
+LogLevel VERBOSE
 PasswordAuthentication yes
 KbdInteractiveAuthentication yes
 EOF
@@ -197,7 +204,7 @@ EOF
     ufw allow 5000/tcp comment 'CyberShield Lab Web UI' >/dev/null 2>&1
     ufw --force enable >/dev/null 2>&1
 
-    echo "[*] Menerapkan Kernel Hardening (sysctl) & Auditd..."
+    echo "[*] Menerapkan Kernel Hardening (sysctl), CIS Login Policy, Banner & Auditd..."
     cat << 'EOF' > /etc/sysctl.d/99-security-hardening.conf
 net.ipv4.tcp_syncookies = 1
 net.ipv4.ip_forward = 0
@@ -206,8 +213,26 @@ net.ipv4.conf.default.accept_redirects = 0
 net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.conf.all.log_martians = 1
 kernel.randomize_va_space = 2
+kernel.kptr_restrict = 2
+kernel.dmesg_restrict = 1
+fs.suid_dumpable = 0
 EOF
     sysctl --system >/dev/null 2>&1
+
+    mkdir -p /etc/security/limits.d /etc/modprobe.d
+    echo "* hard core 0" > /etc/security/limits.d/99-hardening.conf
+    for proto in dccp sctp rds tipc; do
+      echo "install $proto /bin/true"
+    done > /etc/modprobe.d/hardening-net.conf
+
+    sed -i 's/^UMASK.*/UMASK           027/' /etc/login.defs
+    sed -i 's/^PASS_MAX_DAYS.*/PASS_MAX_DAYS   90/' /etc/login.defs
+    sed -i 's/^PASS_MIN_DAYS.*/PASS_MIN_DAYS   1/' /etc/login.defs
+    grep -q '^SHA_CRYPT_MIN_ROUNDS' /etc/login.defs || echo 'SHA_CRYPT_MIN_ROUNDS 5000' >> /etc/login.defs
+    grep -q '^SHA_CRYPT_MAX_ROUNDS' /etc/login.defs || echo 'SHA_CRYPT_MAX_ROUNDS 5000' >> /etc/login.defs
+
+    echo "Authorized access only. All activity is monitored and logged." > /etc/issue
+    echo "Authorized access only. All activity is monitored and logged." > /etc/issue.net
 
     mkdir -p /etc/audit/rules.d
     cat << 'EOF' > /etc/audit/rules.d/hardening.rules
