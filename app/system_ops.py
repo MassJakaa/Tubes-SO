@@ -9,6 +9,7 @@ import subprocess
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 NODE_CONFIG_PATH = os.path.join(BASE_DIR, "node_config.json")
@@ -191,16 +192,21 @@ def read_local_lynis() -> dict:
 
 
 def _extract_timestamp(line: str) -> str:
-    """Extract RFC3164 or ISO-8601 timestamp from a syslog line."""
+    """Extract and normalize syslog/fail2ban timestamp to YYYY-MM-DD HH:MM:SS for chronological sorting."""
     iso_m = re.match(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})", line)
     if iso_m:
         return iso_m.group(1).replace("T", " ")
-    rfc_m = re.match(r"^([A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})", line)
-    if rfc_m:
-        return rfc_m.group(1)
     f2b_m = re.match(r"^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})", line)
     if f2b_m:
         return f2b_m.group(1)
+    rfc_m = re.match(r"^([A-Z][a-z]{2}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})", line)
+    if rfc_m:
+        raw_ts = " ".join(rfc_m.group(1).split())
+        try:
+            dt = datetime.strptime(f"{datetime.now().year} {raw_ts}", "%Y %b %d %H:%M:%S")
+            return dt.strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            return raw_ts
     return line[:19].strip()
 
 
@@ -245,6 +251,8 @@ def parse_auth_log_lines(lines: list, node_label: str = "Node", banned_ips=None)
         user = user_m.group(1) if user_m else "-"
 
         if "Accepted password" in line:
+            if user not in ("korban", "root"):
+                continue
             events.append({
                 "timestamp": ts,
                 "node": node_label,
